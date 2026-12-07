@@ -8,12 +8,12 @@ import { ToastProvider } from "@/components/ui/toast";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <AuthProvider>
-      <StoreProvider>
-        <ThemeProvider>
-          <ToastProvider>{children}</ToastProvider>
-        </ThemeProvider>
-      </StoreProvider>
-    </AuthProvider>
+    <ToastProvider>
+      <AuthProvider>
+        <StoreProvider>
+          <ThemeProvider>{children}</ThemeProvider>
+        </StoreProvider>
+      </AuthProvider>
+    </ToastProvider>
   );
 }

@@ -140,7 +140,7 @@ const DISPLAY_CATEGORIES = [
 ];
 
 export function FinancialOverview() {
-  const { expenses, income, budgets, settings } = useStore();
+  const { expenses, income, budgets, settings, syncError, retrySync } = useStore();
   const totals = useExpenseTotals();
   const [expenseFormOpen, setExpenseFormOpen] = useState(false);
 
@@ -380,7 +380,22 @@ export function FinancialOverview() {
   const isUnderBudget = totals.totalBudget >= totals.monthlyExpenses;
 
   return (
-    <div className="w-full space-y-5 pb-8 text-slate-800 antialiased">
+    <div className="w-full space-y-4 pb-8 text-slate-800 antialiased">
+      {syncError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          <span>Data sync issue: {syncError}</span>
+          <button
+            type="button"
+            onClick={retrySync}
+            className="shrink-0 font-semibold underline underline-offset-2"
+          >
+            Try again
+          </button>
+        </div>
+      )}
       {/* Top action bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -396,9 +411,9 @@ export function FinancialOverview() {
       </div>
 
       {/* Grid: 3 columns x 2 rows on desktop */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 2xl:grid-rows-[260px_228px]">
         {/* ================= CARD 1: Account Balance ================= */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:shadow-md">
           <div>
             <div className="text-xs font-medium text-slate-500">Account Balance</div>
 
@@ -444,7 +459,7 @@ export function FinancialOverview() {
         </div>
 
         {/* ================= CARD 2: 30-Day Cumulative Expenses ================= */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:shadow-md">
           <div>
             <div className="text-xs font-medium text-slate-500">
               30-Day Cumulative Expenses
@@ -471,7 +486,7 @@ export function FinancialOverview() {
           </div>
 
           {/* Line Chart */}
-          <div className="mt-3 h-44 w-full">
+          <div className="mt-3 h-36 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={cumulativeData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
@@ -534,7 +549,7 @@ export function FinancialOverview() {
         </div>
 
         {/* ================= CARD 3: Expenses by Category ================= */}
-        <div className="relative flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
+        <div className="relative flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:shadow-md">
           <div className="text-xs font-medium text-slate-500">Expenses by Category</div>
 
           {donutData.length === 0 ? (
@@ -609,7 +624,7 @@ export function FinancialOverview() {
         </div>
 
         {/* ================= CARD 4: Monthly Expenses vs Budget ================= */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:shadow-md">
           <div>
             <div className="flex items-center justify-between text-xs">
               <span className="font-medium text-slate-500">Monthly Expenses vs Budget</span>
@@ -635,7 +650,7 @@ export function FinancialOverview() {
           </div>
 
           {/* Budget Chart */}
-          <div className="relative mt-2 h-36 w-full">
+          <div className="relative mt-2 h-32 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={budgetProgressData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
                 <XAxis dataKey="day" hide />
@@ -685,7 +700,7 @@ export function FinancialOverview() {
         </div>
 
         {/* ================= CARD 5: Budgets (8 Circular Progress Rings) ================= */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:shadow-md">
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold tracking-wider text-slate-600">BUDGETS</span>
             <Link
@@ -776,7 +791,7 @@ export function FinancialOverview() {
         </div>
 
         {/* ================= CARD 6: Recent Transactions ================= */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:shadow-md">
           <div className="flex items-center justify-between text-xs">
             <div>
               <div className="font-bold text-slate-800">Transactions</div>

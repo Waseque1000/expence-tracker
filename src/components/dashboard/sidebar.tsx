@@ -82,11 +82,11 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
       )}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-[var(--border)] bg-[var(--background)] transition-transform duration-300 lg:translate-x-0 lg:bg-transparent",
+          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-[var(--border)] bg-[var(--background)] transition-transform duration-300 lg:w-[196px] lg:translate-x-0 lg:bg-transparent",
           open ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        <div className="flex h-16 items-center px-5">
+        <div className="flex h-12 items-center px-3.5">
           <Link href="/" onClick={onClose}>
             <Logo />
           </Link>

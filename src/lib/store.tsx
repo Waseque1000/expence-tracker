@@ -5,6 +5,7 @@ import type { Bill, Budget, Expense, Goal, Income, UserSettings } from "@/types"
 import { uid } from "@/lib/utils";
 import { monthKey, todayISO } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
+import { useToast } from "@/components/ui/toast";
 
 type Store = {
   expenses: Expense[];
@@ -17,6 +18,8 @@ type Store = {
 
 type StoreContextValue = Store & {
   loading: boolean;
+  syncError: string | null;
+  retrySync: () => void;
   addExpense: (e: Omit<Expense, "id" | "createdAt">) => void;
   updateExpense: (id: string, patch: Partial<Expense>) => void;
   deleteExpense: (id: string) => void;
@@ -60,28 +63,44 @@ type FetchedData = Partial<Store> & { settings?: Partial<UserSettings> };
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
+  const { toast } = useToast();
   const userId = user?.uid;
   const displayName = user?.displayName;
   const email = user?.email;
   const [state, setState] = useState<Store>(EMPTY_STORE);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const loading = userId !== loadedFor;
 
-  if (!userId && loadedFor !== null) {
-    setState(EMPTY_STORE);
-    setLoadedFor(null);
-  }
-
   useEffect(() => {
-    if (!userId) return;
+    if (!userId) {
+      setState(EMPTY_STORE);
+      setLoadedFor(null);
+      setSyncError(null);
+      setLoadError(false);
+      return;
+    }
 
     let cancelled = false;
 
-    fetch(`/api/data?userId=${encodeURIComponent(userId)}`)
-      .then((r) => r.json())
-      .then((res) => {
+    setState(EMPTY_STORE);
+    setSyncError(null);
+    setLoadError(false);
+
+    const loadData = async () => {
+      try {
+        const token = await user.getIdToken();
+        const response = await fetch("/api/data", {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+        const result = (await response.json()) as { data?: FetchedData; error?: string };
+        if (!response.ok) throw new Error(result.error ?? "Unable to load your data");
         if (cancelled) return;
-        const data = (res?.data ?? {}) as FetchedData;
+
+        const data = result.data ?? {};
         const dbSettings: Partial<UserSettings> = data.settings ?? {};
         setState({
           expenses: data.expenses ?? [],
@@ -96,37 +115,80 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             email: dbSettings.email || email || "",
           },
         });
-      })
-      .catch(() => {
-        if (!cancelled) setState(EMPTY_STORE);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadedFor(userId);
-      });
+        setLoadedFor(userId);
+      } catch (error) {
+        if (cancelled) return;
+        const message = error instanceof Error ? error.message : "Unable to load your data";
+        setLoadError(true);
+        setSyncError(message);
+        toast({ title: "Unable to load your data", description: message, type: "error" });
+      }
+    };
+
+    void loadData();
 
     return () => {
       cancelled = true;
     };
-  }, [userId, displayName, email]);
+  }, [userId, displayName, email, loadAttempt, user, toast]);
 
   const persistTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const persistQueue = useRef<Promise<void>>(Promise.resolve());
+
+  const persistSnapshot = useCallback(
+    (snapshot: Store, currentUser: NonNullable<typeof user>) => {
+      const request = persistQueue.current.catch(() => undefined).then(async () => {
+        const token = await currentUser.getIdToken();
+        const response = await fetch("/api/data", {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ data: snapshot }),
+        });
+        const result = (await response.json()) as { error?: string };
+        if (!response.ok) throw new Error(result.error ?? "Unable to save your changes");
+      });
+      persistQueue.current = request;
+      return request;
+    },
+    []
+  );
 
   useEffect(() => {
-    if (!userId || userId !== loadedFor) return;
+    if (!userId || !user || userId !== loadedFor) return;
     if (persistTimer.current) clearTimeout(persistTimer.current);
     persistTimer.current = setTimeout(() => {
-      fetch("/api/data", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, data: state }),
-      }).catch(() => {
-        /* keep local state; retry on next change */
-      });
+      void persistSnapshot(state, user)
+        .then(() => setSyncError(null))
+        .catch((error: unknown) => {
+          const message = error instanceof Error ? error.message : "Unable to save your changes";
+          setSyncError(message);
+          toast({ title: "Unable to save your changes", description: message, type: "error" });
+        });
     }, 400);
     return () => {
       if (persistTimer.current) clearTimeout(persistTimer.current);
     };
-  }, [state, userId, loadedFor]);
+  }, [state, user, userId, loadedFor, persistSnapshot, toast]);
+
+  const retrySync = useCallback(() => {
+    if (!user || !userId) return;
+    if (userId !== loadedFor) {
+      setLoadError(false);
+      setLoadAttempt((attempt) => attempt + 1);
+      return;
+    }
+
+    void persistSnapshot(state, user)
+      .then(() => setSyncError(null))
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : "Unable to save your changes";
+        setSyncError(message);
+        toast({ title: "Unable to save your changes", description: message, type: "error" });
+      });
+  }, [loadedFor, persistSnapshot, state, toast, user, userId]);
 
   const addExpense = useCallback((e: Omit<Expense, "id" | "createdAt">) => {
     setState((s) => ({
@@ -228,6 +290,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     () => ({
       ...state,
       loading,
+      syncError,
+      retrySync,
       addExpense,
       updateExpense,
       deleteExpense,
@@ -248,6 +312,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [
       state,
       loading,
+      syncError,
+      retrySync,
       addExpense,
       updateExpense,
       deleteExpense,

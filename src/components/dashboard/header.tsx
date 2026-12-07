@@ -48,7 +48,7 @@ export function Header({ onMenuClick }: { onMenuClick: () => void }) {
   const displayEmail = user?.email || settings.email;
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-[var(--border)] bg-[var(--background)]/80 px-4 backdrop-blur-xl sm:px-6">
+    <header className="sticky top-0 z-30 flex h-12 items-center gap-3 border-b border-[var(--border)] bg-[var(--background)] px-4 sm:px-5">
       <button
         onClick={onMenuClick}
         className="rounded-lg p-2 text-[var(--muted-foreground)] hover:bg-[var(--muted)] lg:hidden cursor-pointer"
@@ -57,11 +57,11 @@ export function Header({ onMenuClick }: { onMenuClick: () => void }) {
         <Menu className="h-5 w-5" />
       </button>
 
-      <div className="relative hidden max-w-md flex-1 sm:block">
+      <div className="relative hidden max-w-[350px] flex-1 sm:block">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted-foreground)]" />
         <input
           placeholder="Search expenses, categories..."
-          className="h-10 w-full rounded-xl border border-[var(--input)] bg-[var(--muted)]/50 pl-10 pr-4 text-sm transition-colors placeholder:text-[var(--muted-foreground)] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
+          className="h-8 w-full rounded-lg border border-[var(--input)] bg-[var(--background)] pl-9 pr-3 text-xs transition-colors placeholder:text-[var(--muted-foreground)] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
         />
       </div>
 
