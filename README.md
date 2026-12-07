@@ -20,13 +20,24 @@ A premium, production-ready SaaS expense tracker with a Linear/Vercel/Stripe-gra
 ## 🚀 Getting started
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The app ships with realistic demo data and persists everything to `localStorage` — no setup required.
+Configure the required environment variables in `.env.local` before starting the app:
 
-> Log in via `/login` (pre-filled demo credentials) or create an account at `/register`.
+```env
+MONGODB_URI=
+NEXT_PUBLIC_FIREBASE_API_KEY=
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=
+NEXT_PUBLIC_FIREBASE_APP_ID=
+FIREBASE_ADMIN_PROJECT_ID=
+FIREBASE_ADMIN_CLIENT_EMAIL=
+FIREBASE_ADMIN_PRIVATE_KEY=
+```
+
+The Firebase Admin values must come from a service account for the same Firebase project used by the client app. Store the private key securely and encode line breaks as `\n`. Create an account at `/register`, then open `/dashboard`; dashboard data is stored in MongoDB and scoped to the authenticated Firebase user.
 
 ## 🧱 Tech stack
 
@@ -43,7 +54,7 @@ src/types          # domain types & constants
 
 ## 🗺️ Roadmap
 
-MongoDB + Mongoose, NextAuth (Google + email), Cloudinary uploads, Claude OCR + insights, Stripe + SSLCommerz billing, team workspace, and an admin panel. See [PLAN.md](./PLAN.md) for the full plan.
+Cloudinary uploads, Claude OCR + insights, Stripe + SSLCommerz billing, team workspace, and an admin panel. See [PLAN.md](./PLAN.md) for the full plan.
 
 ## 🧑‍💻 Scripts
 

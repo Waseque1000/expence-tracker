@@ -4,10 +4,15 @@ import { Ledger } from "@/lib/models";
 import type { LedgerData } from "@/lib/models";
 import { FirebaseAdminConfigurationError, getFirebaseAdminAuth } from "@/lib/firebase-admin";
 import { ledgerDataSchema } from "@/lib/ledger-validation";
+import { z } from "zod";
 
 export const runtime = "nodejs";
 
-async function getAuthenticatedUserId(request: Request) {
+const saveRequestSchema = z.object({ data: ledgerDataSchema }).strict();
+
+async function getAuthenticatedUserId(
+  request: Request
+): Promise<{ userId: string; response?: never } | { userId: null; response: NextResponse }> {
   const authorization = request.headers.get("authorization");
   const token = authorization?.match(/^Bearer (.+)$/i)?.[1];
 
@@ -20,7 +25,7 @@ async function getAuthenticatedUserId(request: Request) {
 
   try {
     const decodedToken = await getFirebaseAdminAuth().verifyIdToken(token);
-    return { userId: decodedToken.uid, response: null };
+    return { userId: decodedToken.uid };
   } catch (error) {
     if (error instanceof FirebaseAdminConfigurationError) {
       console.error("Firebase Admin is not configured:", error.message);
@@ -42,7 +47,7 @@ async function getAuthenticatedUserId(request: Request) {
 
 export async function GET(request: Request) {
   const auth = await getAuthenticatedUserId(request);
-  if (!auth.userId) return auth.response;
+  if (auth.userId === null) return auth.response;
 
   try {
     await connectDB();
@@ -65,7 +70,7 @@ export async function GET(request: Request) {
 
 export async function PUT(request: Request) {
   const auth = await getAuthenticatedUserId(request);
-  if (!auth.userId) return auth.response;
+  if (auth.userId === null) return auth.response;
 
   let body: unknown;
   try {
@@ -74,14 +79,10 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Request body must be valid JSON" }, { status: 400 });
   }
 
-  if (!body || typeof body !== "object" || !("data" in body)) {
-    return NextResponse.json({ error: "Missing data" }, { status: 400 });
-  }
-
-  const parsedData = ledgerDataSchema.safeParse(body.data);
-  if (!parsedData.success) {
+  const parsedRequest = saveRequestSchema.safeParse(body);
+  if (!parsedRequest.success) {
     return NextResponse.json(
-      { error: "Invalid ledger data", details: parsedData.error.issues },
+      { error: "Invalid ledger data", details: parsedRequest.error.issues },
       { status: 400 }
     );
   }
@@ -90,7 +91,7 @@ export async function PUT(request: Request) {
     await connectDB();
     await Ledger.findOneAndUpdate(
       { userId: auth.userId },
-      { $set: parsedData.data },
+      { $set: parsedRequest.data.data },
       { upsert: true, runValidators: true }
     );
     return NextResponse.json({ ok: true });

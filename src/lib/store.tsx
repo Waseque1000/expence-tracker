@@ -70,24 +70,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<Store>(EMPTY_STORE);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const loading = userId !== loadedFor;
+  const loading = Boolean(userId && userId !== loadedFor);
+  const visibleState = userId && userId === loadedFor ? state : EMPTY_STORE;
 
   useEffect(() => {
-    if (!userId) {
-      setState(EMPTY_STORE);
-      setLoadedFor(null);
-      setSyncError(null);
-      setLoadError(false);
-      return;
-    }
+    if (!userId || !user) return;
 
     let cancelled = false;
-
-    setState(EMPTY_STORE);
-    setSyncError(null);
-    setLoadError(false);
 
     const loadData = async () => {
       try {
@@ -115,11 +105,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             email: dbSettings.email || email || "",
           },
         });
+        setSyncError(null);
         setLoadedFor(userId);
       } catch (error) {
         if (cancelled) return;
         const message = error instanceof Error ? error.message : "Unable to load your data";
-        setLoadError(true);
         setSyncError(message);
         toast({ title: "Unable to load your data", description: message, type: "error" });
       }
@@ -176,7 +166,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const retrySync = useCallback(() => {
     if (!user || !userId) return;
     if (userId !== loadedFor) {
-      setLoadError(false);
       setLoadAttempt((attempt) => attempt + 1);
       return;
     }
@@ -288,7 +277,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<StoreContextValue>(
     () => ({
-      ...state,
+      ...visibleState,
       loading,
       syncError,
       retrySync,
@@ -310,7 +299,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       updateSettings,
     }),
     [
-      state,
+      visibleState,
       loading,
       syncError,
       retrySync,

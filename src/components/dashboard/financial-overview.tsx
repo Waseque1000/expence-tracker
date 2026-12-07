@@ -23,9 +23,6 @@ import {
   ShoppingCart,
   Receipt,
   HeartPulse,
-  Clapperboard,
-  GraduationCap,
-  MoreHorizontal,
   ChevronRight,
   TrendingDown,
   TrendingUp,
@@ -37,13 +34,14 @@ import {
   ShoppingBag,
   Zap,
 } from "lucide-react";
+import type { TooltipPayloadEntry, TooltipValueType } from "recharts";
 import { useStore, useExpenseTotals } from "@/lib/store";
 import { ExpenseForm } from "@/components/dashboard/expense-form";
 import { CategoryIcon } from "@/components/category-icon";
 import { PaymentBadge } from "@/components/dashboard/payment-badge";
 import { Button } from "@/components/ui/button";
-import { formatMoney, formatCompact, formatDate, monthKey, todayISO } from "@/lib/format";
-import { CATEGORY_COLORS, type Category, type PaymentMethod } from "@/types";
+import { formatMoney, formatCompact, formatDate, monthKey } from "@/lib/format";
+import { CATEGORY_COLORS, type Category } from "@/types";
 
 const tooltipStyle = {
   background: "#ffffff",
@@ -145,14 +143,12 @@ export function FinancialOverview() {
   const [expenseFormOpen, setExpenseFormOpen] = useState(false);
 
   const curMonthKey = monthKey(new Date());
-  const now = new Date();
+  const now = useMemo(() => new Date(), []);
   const currentDay = now.getDate();
   const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
 
   // 1. Account Balances breakdown based on user's real transactions
   const accounts = useMemo(() => {
-    const net = totals.totalIncome - totals.totalExpenses;
-
     const byMethod: Record<string, number> = {
       Bank: 0,
       "Credit Card": 0,
@@ -208,7 +204,7 @@ export function FinancialOverview() {
         icon: Wallet,
       },
     ];
-  }, [income, expenses, totals]);
+  }, [income, expenses]);
 
   // 2. 30-Day Cumulative Expenses calculation from real data
   const { cumulativeData, monthlyExpensesTotal, monthlyGrowth } = useMemo(() => {
@@ -229,35 +225,27 @@ export function FinancialOverview() {
         : ((curMonthTotal - prevMonthTotal) / prevMonthTotal) * 100;
 
     // Cumulative sums per day (1 to 31)
-    let curRunning = 0;
-    let prevRunning = 0;
-
-    const data = Array.from({ length: 31 }, (_, i) => {
-      const day = i + 1;
-      const dayStr = String(day).padStart(2, "0");
-
-      // Previous month cumulative
-      const prevSpent = prevMonthExpenses
-        .filter((e) => e.date.endsWith(`-${dayStr}`))
-        .reduce((s, e) => s + e.amount, 0);
-      prevRunning += prevSpent;
-
-      // Current month cumulative (only up to current day)
-      let curVal: number | null = null;
-      if (day <= currentDay) {
-        const curSpent = curMonthExpenses
-          .filter((e) => e.date.endsWith(`-${dayStr}`))
-          .reduce((s, e) => s + e.amount, 0);
-        curRunning += curSpent;
-        curVal = curRunning;
-      }
-
-      return {
-        day: `${day}`,
-        currentMonth: curVal,
-        lastMonth: prevMonthTotal > 0 ? prevRunning : null,
-      };
-    });
+    const previousDailyTotals = Array.from({ length: 31 }, (_, i) =>
+      prevMonthExpenses
+        .filter((e) => e.date.endsWith(`-${String(i + 1).padStart(2, "0")}`))
+        .reduce((sum, expense) => sum + expense.amount, 0)
+    );
+    const currentDailyTotals = Array.from({ length: 31 }, (_, i) =>
+      curMonthExpenses
+        .filter((e) => e.date.endsWith(`-${String(i + 1).padStart(2, "0")}`))
+        .reduce((sum, expense) => sum + expense.amount, 0)
+    );
+    const data = Array.from({ length: 31 }, (_, i) => ({
+      day: `${i + 1}`,
+      currentMonth:
+        i + 1 <= currentDay
+          ? currentDailyTotals.slice(0, i + 1).reduce((sum, amount) => sum + amount, 0)
+          : null,
+      lastMonth:
+        prevMonthTotal > 0
+          ? previousDailyTotals.slice(0, i + 1).reduce((sum, amount) => sum + amount, 0)
+          : null,
+    }));
 
     return {
       cumulativeData: data,
@@ -293,12 +281,10 @@ export function FinancialOverview() {
     const totalBudget = totals.totalBudget;
     const curMonthExpenses = expenses.filter((e) => monthKey(e.date) === curMonthKey);
 
-    let running = 0;
     const points: { day: string; spent: number | null; target: number }[] = [];
 
     // Step by 3-day intervals
     for (let day = 1; day <= daysInMonth; day += 3) {
-      const dayStr = String(day).padStart(2, "0");
       const daySpent = curMonthExpenses
         .filter((e) => {
           const d = parseInt(e.date.split("-")[2], 10);
@@ -507,7 +493,7 @@ export function FinancialOverview() {
                 />
                 <Tooltip
                   contentStyle={tooltipStyle}
-                  formatter={(value: any, name: any) => [
+                  formatter={(value: TooltipValueType | undefined, name: string | number | undefined) => [
                     formatMoney(Number(value), settings.currency),
                     name === "currentMonth" ? "Current month" : "Last month",
                   ]}
@@ -591,7 +577,7 @@ export function FinancialOverview() {
                   </Pie>
                   <Tooltip
                     contentStyle={tooltipStyle}
-                    formatter={(val: any, name: any, item: any) => [
+                    formatter={(val: TooltipValueType | undefined, name: string | number | undefined, item: TooltipPayloadEntry) => [
                       `${formatMoney(Number(val), settings.currency)} (${item.payload.percent})`,
                       name,
                     ]}
@@ -657,7 +643,7 @@ export function FinancialOverview() {
                 <YAxis hide />
                 <Tooltip
                   contentStyle={tooltipStyle}
-                  formatter={(val: any, name: any) => [
+                  formatter={(val: TooltipValueType | undefined, name: string | number | undefined) => [
                     formatMoney(Number(val), settings.currency),
                     name === "spent" ? "Cumulative Spent" : "Budget Target",
                   ]}
