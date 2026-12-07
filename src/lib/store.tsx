@@ -33,6 +33,7 @@ type StoreContextValue = Store & {
   toggleBillPaid: (id: string) => void;
   deleteBill: (id: string) => void;
   addGoal: (g: Omit<Goal, "id">) => void;
+  updateGoal: (id: string, patch: Partial<Goal>) => void;
   addToGoal: (id: string, amount: number) => void;
   deleteGoal: (id: string) => void;
   updateSettings: (patch: Partial<UserSettings>) => void;
@@ -260,6 +261,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setState((s) => ({ ...s, goals: [...s.goals, { ...g, id: uid() }] }));
   }, []);
 
+  const updateGoal = useCallback((id: string, patch: Partial<Goal>) => {
+    setState((s) => ({
+      ...s,
+      goals: s.goals.map((g) => {
+        if (g.id !== id) return g;
+        const next = { ...g, ...patch };
+        return {
+          ...next,
+          saved: Math.max(0, Math.min(next.target, next.saved)),
+        };
+      }),
+    }));
+  }, []);
+
   const addToGoal = useCallback((id: string, amount: number) => {
     setState((s) => ({
       ...s,
@@ -294,6 +309,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       toggleBillPaid,
       deleteBill,
       addGoal,
+      updateGoal,
       addToGoal,
       deleteGoal,
       updateSettings,
@@ -316,6 +332,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       toggleBillPaid,
       deleteBill,
       addGoal,
+      updateGoal,
       addToGoal,
       deleteGoal,
       updateSettings,

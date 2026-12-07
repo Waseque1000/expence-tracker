@@ -16,18 +16,20 @@ export function formatMoney(
     minimumFractionDigits: amount % 1 !== 0 ? 2 : 0,
     maximumFractionDigits: 2,
   });
-  return `${symbol}${value}`;
+  return amount < 0 ? `-${symbol}${value}` : `${symbol}${value}`;
 }
 
 export function formatCompact(amount: number, currency: UserSettings["currency"] = "BDT") {
   const symbol = CURRENCY_SYMBOLS[currency];
-  if (Math.abs(amount) >= 1_000_000) {
-    return `${symbol}${(amount / 1_000_000).toFixed(1)}M`;
+  const prefix = amount < 0 ? "-" : "";
+  const abs = Math.abs(amount);
+  if (abs >= 1_000_000) {
+    return `${prefix}${symbol}${(abs / 1_000_000).toFixed(1)}M`;
   }
-  if (Math.abs(amount) >= 1_000) {
-    return `${symbol}${(amount / 1_000).toFixed(1)}k`;
+  if (abs >= 1_000) {
+    return `${prefix}${symbol}${(abs / 1_000).toFixed(1)}k`;
   }
-  return `${symbol}${Math.round(amount)}`;
+  return `${prefix}${symbol}${Math.round(abs)}`;
 }
 
 export function todayISO() {

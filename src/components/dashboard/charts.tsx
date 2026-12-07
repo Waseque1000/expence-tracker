@@ -16,6 +16,8 @@ import {
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CATEGORY_COLORS } from "@/types";
+import { useStore } from "@/lib/store";
+import { formatCompact, formatMoney } from "@/lib/format";
 
 const tooltipStyle = {
   background: "var(--card)",
@@ -42,6 +44,7 @@ export function TrendAreaChart({
   data: { label?: string; date?: string; total: number }[];
   height?: number;
 }) {
+  const { settings } = useStore();
   const formatted = data.map((d) => ({
     ...d,
     label:
@@ -59,10 +62,10 @@ export function TrendAreaChart({
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
         <XAxis dataKey="label" {...axisProps()} tickMargin={8} minTickGap={24} />
-        <YAxis {...axisProps()} tickFormatter={(v) => (v >= 1000 ? `${v / 1000}k` : `${v}`)} width={40} />
+        <YAxis {...axisProps()} tickFormatter={(v) => formatCompact(Number(v), settings.currency)} width={48} />
         <Tooltip
           contentStyle={tooltipStyle}
-          formatter={(v) => [`৳${Number(v).toLocaleString()}`, "Spent"]}
+          formatter={(v) => [formatMoney(Number(v ?? 0), settings.currency), "Spent"]}
           labelStyle={{ color: "var(--muted-foreground)", fontWeight: 600, marginBottom: 4 }}
         />
         <Area
@@ -85,15 +88,19 @@ export function IncomeExpenseBar({
   data: { label: string; income: number; expense: number }[];
   height?: number;
 }) {
+  const { settings } = useStore();
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barGap={4}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
         <XAxis dataKey="label" {...axisProps()} tickMargin={8} minTickGap={24} />
-        <YAxis {...axisProps()} tickFormatter={(v) => (v >= 1000 ? `${v / 1000}k` : `${v}`)} width={40} />
+        <YAxis {...axisProps()} tickFormatter={(v) => formatCompact(Number(v), settings.currency)} width={48} />
         <Tooltip
           contentStyle={tooltipStyle}
-          formatter={(v, name) => [`৳${Number(v).toLocaleString()}`, name === "income" ? "Income" : "Expense"]}
+          formatter={(v, name) => [
+            formatMoney(Number(v ?? 0), settings.currency),
+            name === "income" ? "Income" : "Expense",
+          ]}
           labelStyle={{ color: "var(--muted-foreground)", fontWeight: 600, marginBottom: 4 }}
           cursor={{ fill: "var(--muted)", opacity: 0.3 }}
         />
@@ -111,6 +118,7 @@ export function CategoryPie({
   data: { category: string; total: number }[];
   height?: number;
 }) {
+  const { settings } = useStore();
   return (
     <ResponsiveContainer width="100%" height={height}>
       <PieChart>
@@ -133,7 +141,7 @@ export function CategoryPie({
         </Pie>
         <Tooltip
           contentStyle={tooltipStyle}
-          formatter={(v, name) => [`৳${Number(v).toLocaleString()}`, name]}
+          formatter={(v, name) => [formatMoney(Number(v ?? 0), settings.currency), name]}
         />
       </PieChart>
     </ResponsiveContainer>

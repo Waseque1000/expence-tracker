@@ -82,12 +82,12 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
       )}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-[var(--border)] bg-[var(--background)] transition-transform duration-300 lg:w-[196px] lg:translate-x-0 lg:bg-transparent",
+          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-[var(--border)] bg-[var(--background)] transition-transform duration-300 lg:w-60 lg:translate-x-0 lg:bg-transparent",
           open ? "translate-x-0" : "-translate-x-full"
         )}
       >
-        <div className="flex h-12 items-center px-3.5">
-          <Link href="/" onClick={onClose}>
+        <div className="flex h-16 items-center px-5">
+          <Link href="/dashboard" onClick={onClose}>
             <Logo />
           </Link>
         </div>
@@ -99,16 +99,16 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
         </div>
         <div className="p-3">
           <div className="rounded-2xl border border-[var(--primary)]/20 bg-[var(--primary)]/8 p-4">
-            <p className="text-sm font-semibold">Upgrade to Pro</p>
+            <p className="text-sm font-semibold">Monthly Insights</p>
             <p className="mt-1 text-xs text-[var(--muted-foreground)]">
-              Unlock AI insights, receipt scanning & unlimited expenses.
+              Compare month-over-month spending and track savings trends.
             </p>
             <Link
-              href="#"
+              href="/dashboard/analytics"
               onClick={onClose}
               className="mt-3 inline-block rounded-lg bg-[linear-gradient(135deg,var(--primary),var(--accent))] px-3 py-1.5 text-xs font-semibold text-white transition-transform hover:scale-[1.03]"
             >
-              Upgrade now
+              View analytics
             </Link>
           </div>
         </div>

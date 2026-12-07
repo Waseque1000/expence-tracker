@@ -4,17 +4,18 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion } from "framer-motion";
-import { Camera, Moon, Save, Sun } from "lucide-react";
-import { useState } from "react";
+import { Camera, Save, Sun } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { useStore } from "@/lib/store";
-import { useTheme } from "@/lib/theme";
 import { useToast } from "@/components/ui/toast";
+import { CURRENCY_SYMBOLS } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const schema = z.object({
@@ -30,11 +31,10 @@ type Values = z.infer<typeof schema>;
 
 export default function SettingsPage() {
   const { settings, updateSettings } = useStore();
-  const { theme, toggle } = useTheme();
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
 
-  const { register, handleSubmit, setValue, watch } = useForm<Values>({
+  const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm<Values>({
     resolver: zodResolver(schema) as never,
     defaultValues: {
       name: settings.name,
@@ -46,9 +46,21 @@ export default function SettingsPage() {
     },
   });
 
+  useEffect(() => {
+    reset({
+      name: settings.name,
+      email: settings.email,
+      currency: settings.currency,
+      timezone: settings.timezone,
+      language: settings.language,
+      monthlyIncome: settings.monthlyIncome,
+    });
+  }, [settings, reset]);
+
   const currency = watch("currency");
   const timezone = watch("timezone");
   const language = watch("language");
+  const currencySymbol = CURRENCY_SYMBOLS[currency] ?? CURRENCY_SYMBOLS[settings.currency];
 
   const onSubmit = (v: Values) => {
     setSaving(true);
@@ -56,7 +68,7 @@ export default function SettingsPage() {
       updateSettings(v);
       setSaving(false);
       toast({ title: "Settings saved", description: "Your preferences were updated.", type: "success" });
-    }, 600);
+    }, 300);
   };
 
   return (
@@ -76,6 +88,7 @@ export default function SettingsPage() {
               <div className="relative">
                 <Avatar name={settings.name} className="h-16 w-16 text-lg" />
                 <button
+                  type="button"
                   onClick={() => toast({ title: "Photo upload coming soon", description: "Cloudinary integration is on the roadmap.", type: "info" })}
                   className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--primary),var(--accent))] text-white shadow-lg cursor-pointer"
                   aria-label="Upload photo"
@@ -83,9 +96,9 @@ export default function SettingsPage() {
                   <Camera className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <div>
-                <p className="text-sm font-semibold">{settings.name}</p>
-                <p className="text-xs text-[var(--muted-foreground)]">{settings.email}</p>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">{settings.name || "Account"}</p>
+                <p className="truncate text-xs text-[var(--muted-foreground)]">{settings.email}</p>
                 <BadgePlan />
               </div>
             </div>
@@ -108,9 +121,11 @@ export default function SettingsPage() {
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <Field label="Full name">
               <Input {...register("name")} />
+              {errors.name && <p className="text-xs text-rose-500">{errors.name.message}</p>}
             </Field>
             <Field label="Email">
               <Input {...register("email")} type="email" />
+              {errors.email && <p className="text-xs text-rose-500">{errors.email.message}</p>}
             </Field>
             <Field label="Currency">
               <Select value={currency} onValueChange={(v) => setValue("currency", v as Values["currency"])}>
@@ -124,7 +139,7 @@ export default function SettingsPage() {
             <Field label="Monthly income">
               <div className="relative">
                 <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-[var(--muted-foreground)]">
-                  ৳
+                  {currencySymbol}
                 </span>
                 <Input {...register("monthlyIncome")} type="number" min="0" className="pl-8" />
               </div>
@@ -154,17 +169,16 @@ export default function SettingsPage() {
           <CardHeader>
             <CardTitle>Appearance</CardTitle>
           </CardHeader>
-          <CardContent className="flex items-center justify-between">
+          <CardContent className="flex items-center justify-between gap-4">
             <div>
               <p className="text-sm font-medium">Theme</p>
               <p className="text-xs text-[var(--muted-foreground)]">
-                {theme === "dark" ? "Dark mode is active" : "Light mode is active"}
+                ExpenseFlow AI uses a clean light workspace theme.
               </p>
             </div>
-            <Button variant="outline" onClick={toggle} className="gap-2">
-              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              Switch to {theme === "dark" ? "light" : "dark"}
-            </Button>
+            <Badge variant="secondary" className="gap-1.5 px-3 py-1">
+              <Sun className="h-3.5 w-3.5" /> Light mode
+            </Badge>
           </CardContent>
         </Card>
 

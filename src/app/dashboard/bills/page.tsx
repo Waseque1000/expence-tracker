@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -17,7 +17,7 @@ import { EmptyState } from "@/components/ui/empty";
 import { useStore } from "@/lib/store";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { daysUntil, formatDate, todayISO } from "@/lib/format";
+import { CURRENCY_SYMBOLS, daysUntil, formatDate, formatMoney, todayISO } from "@/lib/format";
 import type { Bill, BillFrequency } from "@/types";
 
 const schema = z.object({
@@ -39,7 +39,8 @@ function dueBadge(days: number) {
 }
 
 export default function BillsPage() {
-  const { bills, addBill, toggleBillPaid, deleteBill } = useStore();
+  const { bills, addBill, toggleBillPaid, deleteBill, settings } = useStore();
+  const currencySymbol = CURRENCY_SYMBOLS[settings.currency];
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
 
@@ -48,12 +49,8 @@ export default function BillsPage() {
     defaultValues: { title: "", amount: undefined, dueDate: todayISO(), frequency: "Monthly", provider: "" },
   });
 
-  const sorted = useMemo(
-    () => [...bills].sort((a, b) => Number(a.paid) - Number(b.paid) || a.dueDate.localeCompare(b.dueDate)),
-    [bills]
-  );
-  const unpaid = bills.filter((b) => !b.paid);
-  const paid = bills.filter((b) => b.paid);
+  const unpaid = bills.filter((b) => !b.paid).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const paid = bills.filter((b) => b.paid).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const dueSoon = unpaid.filter((b) => {
     const d = daysUntil(b.dueDate);
     return d >= 0 && d <= 3;
@@ -64,7 +61,11 @@ export default function BillsPage() {
 
   const onSubmit = (v: Values) => {
     addBill({ ...v, paid: false, provider: v.provider || undefined });
-    toast({ title: "Bill added", description: `${v.title} · ৳${v.amount.toLocaleString()}`, type: "success" });
+    toast({
+      title: "Bill added",
+      description: `${v.title} · ${formatMoney(v.amount, settings.currency)}`,
+      type: "success",
+    });
     setOpen(false);
     reset({ title: "", amount: undefined, dueDate: todayISO(), frequency: "Monthly", provider: "" });
   };
@@ -78,7 +79,7 @@ export default function BillsPage() {
       <div
         key={b.id}
         className={cn(
-          "flex items-center gap-3 rounded-xl border px-4 py-3 transition-colors",
+          "flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 transition-colors sm:flex-nowrap",
           b.paid ? "border-[var(--border)] opacity-60" : "border-[var(--border)] hover:bg-[var(--muted)]"
         )}
       >
@@ -87,7 +88,7 @@ export default function BillsPage() {
             toggleBillPaid(b.id);
             toast({
               title: b.paid ? "Bill marked unpaid" : "Bill paid!",
-              description: b.paid ? b.title : `${b.title} · ৳${b.amount.toLocaleString()}`,
+              description: b.paid ? b.title : `${b.title} · ${formatMoney(b.amount, settings.currency)}`,
               type: "success",
             });
           }}
@@ -113,24 +114,27 @@ export default function BillsPage() {
             Due {formatDate(b.dueDate)} · {b.frequency}
           </p>
         </div>
-        <Badge variant={badge.variant} className="shrink-0 px-2 text-[10px] sm:px-2.5 sm:text-xs">
-          {badge.label}
-        </Badge>
-        <div className="shrink-0 text-right">
-          <p className={cn("text-sm font-semibold tabular-nums whitespace-nowrap", b.paid && "line-through text-[var(--muted-foreground)]")}>
-            ৳{b.amount.toLocaleString()}
-          </p>
+        <div className="ml-auto flex items-center gap-2">
+          <Badge variant={badge.variant} className="shrink-0 px-2 text-[10px] sm:px-2.5 sm:text-xs">
+            {badge.label}
+          </Badge>
+          <div className="shrink-0 text-right">
+            <p className={cn("text-sm font-semibold tabular-nums whitespace-nowrap", b.paid && "line-through text-[var(--muted-foreground)]")}>
+              {formatMoney(b.amount, settings.currency)}
+            </p>
+          </div>
+          <button
+            onClick={() => {
+              deleteBill(b.id);
+              toast({ title: "Bill deleted", description: b.title, type: "info" });
+            }}
+            className="rounded-lg p-2 text-[var(--muted-foreground)] transition-all hover:bg-rose-500/10 hover:text-rose-500 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 cursor-pointer"
+            title="Delete"
+            aria-label={`Delete ${b.title}`}
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
         </div>
-        <button
-          onClick={() => {
-            deleteBill(b.id);
-            toast({ title: "Bill deleted", description: b.title, type: "info" });
-          }}
-          className="rounded-lg p-2 text-[var(--muted-foreground)] transition-all hover:bg-rose-500/10 hover:text-rose-500 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 cursor-pointer"
-          title="Delete"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
       </div>
     );
   };
@@ -141,7 +145,7 @@ export default function BillsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Bills & reminders</h1>
           <p className="mt-1 text-sm text-[var(--muted-foreground)]">
-            {unpaid.length} unpaid · {dueSoon} due within 3 days · ৳{monthlyTotal.toLocaleString()}/mo recurring
+            {unpaid.length} unpaid · {dueSoon} due within 3 days · {formatMoney(monthlyTotal, settings.currency)}/mo recurring
           </p>
         </div>
         <Button variant="gradient" onClick={() => setOpen(true)}>
@@ -244,7 +248,7 @@ export default function BillsPage() {
             <Field label="Amount">
               <div className="relative">
                 <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-[var(--muted-foreground)]">
-                  ৳
+                  {currencySymbol}
                 </span>
                 <Input {...register("amount")} type="number" step="0.01" min="0" placeholder="0" className="pl-8" />
               </div>

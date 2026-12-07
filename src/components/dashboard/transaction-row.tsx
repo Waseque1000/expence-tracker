@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { CategoryIcon } from "@/components/category-icon";
 import { PaymentBadge } from "@/components/dashboard/payment-badge";
 import { CATEGORY_COLORS, type Expense } from "@/types";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
 export function TransactionRow({
@@ -51,10 +51,7 @@ export function TransactionRow({
         </div>
       )}
       <span className="text-sm font-semibold tabular-nums">
-        -{new Intl.NumberFormat("en-US").format(expense.amount)}{" "}
-        <span className="text-xs font-normal text-[var(--muted-foreground)]">
-          {settings.currency === "BDT" ? "৳" : settings.currency}
-        </span>
+        -{formatMoney(expense.amount, settings.currency)}
       </span>
       {onEdit && (
         <button

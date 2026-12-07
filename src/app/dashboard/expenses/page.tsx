@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Copy,
   Pencil,
@@ -21,13 +22,13 @@ import { PaymentBadge } from "@/components/dashboard/payment-badge";
 import { useStore } from "@/lib/store";
 import { useToast } from "@/components/ui/toast";
 import { CATEGORIES, CATEGORY_COLORS, PAYMENT_METHODS, type Expense } from "@/types";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-export default function ExpensesPage() {
+function ExpensesContent({ initialQuery }: { initialQuery: string }) {
   const { expenses, deleteExpense, duplicateExpense, settings } = useStore();
   const { toast } = useToast();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState("all");
   const [method, setMethod] = useState("all");
   const [month, setMonth] = useState("all");
@@ -47,6 +48,7 @@ export default function ExpensesPage() {
       list = list.filter(
         (e) =>
           e.title.toLowerCase().includes(q) ||
+          e.category.toLowerCase().includes(q) ||
           e.notes?.toLowerCase().includes(q) ||
           e.tags.some((t) => t.toLowerCase().includes(q))
       );
@@ -56,15 +58,16 @@ export default function ExpensesPage() {
     if (month !== "all") list = list.filter((e) => e.date.startsWith(month));
     list.sort((a, b) =>
       sortBy === "oldest"
-        ? a.date.localeCompare(b.date)
+        ? a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)
         : sortBy === "amount"
           ? b.amount - a.amount
-          : b.date.localeCompare(a.date)
+          : b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)
     );
     return list;
   }, [expenses, query, category, method, month, sortBy]);
 
   const total = filtered.reduce((s, e) => s + e.amount, 0);
+  const hasFilters = Boolean(query || category !== "all" || method !== "all" || month !== "all");
 
   const handleEdit = (e: Expense) => {
     setEditing(e);
@@ -87,7 +90,7 @@ export default function ExpensesPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Expenses</h1>
           <p className="mt-1 text-sm text-[var(--muted-foreground)]">
-            {filtered.length} transactions · ৳{total.toLocaleString()} total
+            {filtered.length} transactions · {formatMoney(total, settings.currency)} total
           </p>
         </div>
         <Button
@@ -102,8 +105,8 @@ export default function ExpensesPage() {
       </div>
 
       <Card className="p-4">
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-          <div className="relative xl:col-span-1">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="relative sm:col-span-2 lg:col-span-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted-foreground)]" />
             <Input
               value={query}
@@ -157,9 +160,32 @@ export default function ExpensesPage() {
           title="No expenses found"
           description="Try adjusting your filters or add a new expense."
           action={
-            <Button size="sm" variant="outline" onClick={() => setFormOpen(true)}>
-              <Plus className="h-4 w-4" /> Add expense
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {hasFilters && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setQuery("");
+                    setCategory("all");
+                    setMethod("all");
+                    setMonth("all");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="gradient"
+                onClick={() => {
+                  setEditing(null);
+                  setFormOpen(true);
+                }}
+              >
+                <Plus className="h-4 w-4" /> Add expense
+              </Button>
+            </div>
           }
         />
       ) : (
@@ -170,7 +196,7 @@ export default function ExpensesPage() {
               return (
                 <div
                   key={e.id}
-                  className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-[var(--muted)] sm:px-5"
+                  className="group flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-[var(--muted)] sm:flex-nowrap sm:px-5"
                 >
                   <span
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
@@ -183,7 +209,9 @@ export default function ExpensesPage() {
                       <p className="truncate text-sm font-medium">{e.title}</p>
                       {e.receipt && <Receipt className="h-3.5 w-3.5 shrink-0 text-[var(--muted-foreground)]" />}
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-[var(--muted-foreground)]">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--muted-foreground)]">
+                      <span>{e.category}</span>
+                      <span>·</span>
                       <span>{formatDate(e.date)}</span>
                       <span>·</span>
                       <PaymentBadge method={e.paymentMethod} />
@@ -194,37 +222,42 @@ export default function ExpensesPage() {
                       ))}
                     </div>
                   </div>
-                  <div className="flex items-center gap-0.5 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
-                    <button
-                      onClick={() => handleEdit(e)}
-                      className="rounded-lg p-2 text-[var(--muted-foreground)] transition-all hover:bg-[var(--primary)]/10 hover:text-[var(--primary)] cursor-pointer"
-                      title="Edit"
+                  <div className="ml-auto flex items-center gap-2">
+                    <div className="flex items-center gap-0.5 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
+                      <button
+                        onClick={() => handleEdit(e)}
+                        className="rounded-lg p-2 text-[var(--muted-foreground)] transition-all hover:bg-[var(--primary)]/10 hover:text-[var(--primary)] cursor-pointer"
+                        title="Edit"
+                        aria-label={`Edit ${e.title}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDuplicate(e)}
+                        className="rounded-lg p-2 text-[var(--muted-foreground)] transition-all hover:bg-[var(--primary)]/10 hover:text-[var(--primary)] cursor-pointer"
+                        title="Duplicate"
+                        aria-label={`Duplicate ${e.title}`}
+                      >
+                        <Copy className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(e)}
+                        className="rounded-lg p-2 text-[var(--muted-foreground)] transition-all hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
+                        title="Delete"
+                        aria-label={`Delete ${e.title}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <span
+                      className={cn(
+                        "shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums",
+                        e.amount >= 5000 && "text-rose-500"
+                      )}
                     >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDuplicate(e)}
-                      className="rounded-lg p-2 text-[var(--muted-foreground)] transition-all hover:bg-[var(--primary)]/10 hover:text-[var(--primary)] cursor-pointer"
-                      title="Duplicate"
-                    >
-                      <Copy className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(e)}
-                      className="rounded-lg p-2 text-[var(--muted-foreground)] transition-all hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
-                      title="Delete"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                      -{formatMoney(e.amount, settings.currency)}
+                    </span>
                   </div>
-                  <span
-                    className={cn(
-                      "shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums",
-                      e.amount >= 5000 && "text-rose-500"
-                    )}
-                  >
-                    -৳{e.amount.toLocaleString()}
-                  </span>
                 </div>
               );
             })}
@@ -234,5 +267,19 @@ export default function ExpensesPage() {
 
       <ExpenseForm open={formOpen} onClose={() => setFormOpen(false)} expense={editing} />
     </div>
+  );
+}
+
+function ExpensesSearchWrapper() {
+  const searchParams = useSearchParams();
+  const qParam = searchParams.get("q") ?? "";
+  return <ExpensesContent key={qParam} initialQuery={qParam} />;
+}
+
+export default function ExpensesPage() {
+  return (
+    <Suspense>
+      <ExpensesSearchWrapper />
+    </Suspense>
   );
 }

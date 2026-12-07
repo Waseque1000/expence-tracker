@@ -40,7 +40,8 @@ export function Avatar({
     );
   }
 
-  const idx = name.charCodeAt(0) % COLORS.length;
+  const safeName = name.trim() || "User";
+  const idx = safeName.charCodeAt(0) % COLORS.length;
   return (
     <div
       className={cn(
@@ -49,7 +50,7 @@ export function Avatar({
         className
       )}
     >
-      {initials(name)}
+      {initials(safeName)}
     </div>
   );
 }

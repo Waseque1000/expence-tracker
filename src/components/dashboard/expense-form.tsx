@@ -13,7 +13,7 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { useStore } from "@/lib/store";
 import { CATEGORIES, PAYMENT_METHODS, type Expense, type Category, type PaymentMethod } from "@/types";
-import { todayISO } from "@/lib/format";
+import { CURRENCY_SYMBOLS, formatMoney, todayISO } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const schema = z.object({
@@ -36,7 +36,8 @@ export function ExpenseForm({
   onClose: () => void;
   expense?: Expense | null;
 }) {
-  const { addExpense, updateExpense } = useStore();
+  const { addExpense, updateExpense, settings } = useStore();
+  const currencySymbol = CURRENCY_SYMBOLS[settings.currency];
   const { toast } = useToast();
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
@@ -93,7 +94,11 @@ export function ExpenseForm({
       toast({ title: "Expense updated", type: "success" });
     } else {
       addExpense(payload);
-      toast({ title: "Expense added", description: `${v.title} · ৳${v.amount.toLocaleString()}`, type: "success" });
+      toast({
+        title: "Expense added",
+        description: `${v.title} · ${formatMoney(v.amount, settings.currency)}`,
+        type: "success",
+      });
     }
     onClose();
   };
@@ -139,7 +144,7 @@ export function ExpenseForm({
           <Field label="Amount">
             <div className="relative">
               <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-[var(--muted-foreground)]">
-                ৳
+                {currencySymbol}
               </span>
               <Input {...register("amount")} type="number" step="0.01" min="0" placeholder="0.00" className="pl-8" />
             </div>
