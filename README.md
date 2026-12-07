@@ -41,7 +41,7 @@ The Firebase Admin values must come from a service account for the same Firebase
 
 ## 🧱 Tech stack
 
-Next.js (App Router) · React 19 · TypeScript · Tailwind CSS v4 · Framer Motion · Recharts · React Hook Form + Zod · Lucide
+Next.js (App Router) · React 19 · TypeScript · Tailwind CSS v4 · Firebase Auth · MongoDB + Mongoose · Framer Motion · Recharts · React Hook Form + Zod · Lucide
 
 ## 📁 Structure
 

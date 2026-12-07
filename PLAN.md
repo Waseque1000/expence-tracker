@@ -12,7 +12,7 @@ Production-ready SaaS expense tracker (Linear/Vercel/Stripe-grade UI) built with
 | Forms/Validation | React Hook Form + Zod |
 | Backend | Server Components + Server Actions + API Routes |
 | DB | MongoDB + Mongoose |
-| Auth | NextAuth (Google + Email/Credentials) |
+| Auth | Firebase Authentication (Google + email/password) |
 | Uploads | Cloudinary (receipts) |
 | Payments | Stripe + SSLCommerz |
 | AI | Claude (insights + receipt OCR via vision) |
@@ -21,7 +21,7 @@ Production-ready SaaS expense tracker (Linear/Vercel/Stripe-grade UI) built with
 
 ## 3. Current State (shipped)
 
-A complete, working **local-first** product. All data persists to `localStorage` through a typed store (`src/lib/store.tsx`) that mirrors the future MongoDB schema, so every feature works end-to-end today and swaps cleanly to a real backend.
+A complete working product with Firebase Authentication and a MongoDB-backed ledger. The typed store (`src/lib/store.tsx`) loads and saves each authenticated user's expenses, income, budgets, bills, goals, and settings through the validated `/api/data` route.
 
 ### Routes
 - `/` — landing page (hero, animated background, features, pricing, testimonials, FAQ, CTA, footer)
@@ -58,9 +58,9 @@ src/
 ## 5. Roadmap
 
 ### Phase 1 – Real backend
-- MongoDB + Mongoose models (User, Expense, Income, Budget, Bill, Goal, Notification, Receipt, Team, Subscription, Payment)
-- NextAuth with Google + email login, email verification, forgot password
-- Server Actions replacing the localStorage store; seed script
+- Shipped: MongoDB + Mongoose ledger persistence and Firebase ID-token verification for data API access
+- Remaining: normalized models for notifications, receipts, teams, subscriptions, and payments
+- Remaining: email verification, server-side account lifecycle, and a seed script
 
 ### Phase 2 – Automation
 - Vercel Cron: recurring expense generation + bill reminders (email via Resend)
